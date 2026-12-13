@@ -1,0 +1,6 @@
+{
+  "name": "Strata Cloud",
+  "description": "A 1,000,000 GB software-defined cloud storage platform that runs on any device with persistent file retention, content deduplication, and retention locks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

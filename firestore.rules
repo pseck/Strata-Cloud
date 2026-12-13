@@ -1,0 +1,305 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'workspaceName', 'quotaBytes', 'defaultRetention', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'workspaceName', 'quotaBytes', 'defaultRetention', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.workspaceName is string
+      && data.workspaceName.size() >= 1
+      && data.workspaceName.size() <= 80
+      && data.quotaBytes is number
+      && data.quotaBytes == 1000000000000000
+      && data.defaultRetention is string
+      && data.defaultRetention in ['indefinite', '30d', '1y', 'hold']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudFolder(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'parentId', 'color', 'isTrashed', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'parentId', 'color', 'isTrashed', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 120
+      && data.parentId is string
+      && isValidId(data.parentId)
+      && data.color is string
+      && data.color in ['slate', 'blue', 'emerald', 'amber', 'rose']
+      && data.isTrashed is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudFile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'folderId', 'mimeType', 'category',
+        'sizeBytes', 'compressedBytes', 'sha256', 'chunkCount',
+        'storageTier', 'compression', 'retentionPolicy',
+        'isStarred', 'isTrashed', 'deviceOrigin', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'folderId', 'mimeType', 'category',
+        'sizeBytes', 'compressedBytes', 'sha256', 'chunkCount',
+        'storageTier', 'compression', 'retentionPolicy',
+        'isStarred', 'isTrashed', 'deviceOrigin', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 200
+      && data.folderId is string
+      && isValidId(data.folderId)
+      && data.mimeType is string
+      && data.mimeType.size() >= 1
+      && data.mimeType.size() <= 120
+      && data.category is string
+      && data.category in ['document', 'image', 'video', 'audio', 'archive', 'code', 'other']
+      && data.sizeBytes is number
+      && data.sizeBytes >= 0
+      && data.sizeBytes <= 1000000000000000
+      && data.compressedBytes is number
+      && data.compressedBytes >= 0
+      && data.compressedBytes <= 1000000000000000
+      && data.sha256 is string
+      && data.sha256.size() == 64
+      && data.sha256.matches('^[a-f0-9]{64}$')
+      && data.chunkCount is int
+      && data.chunkCount >= 0
+      && data.chunkCount <= 40
+      && data.storageTier is string
+      && data.storageTier in ['cloud', 'device']
+      && data.compression is string
+      && data.compression in ['gzip', 'none']
+      && data.retentionPolicy is string
+      && data.retentionPolicy in ['indefinite', '30d', '1y', 'hold']
+      && data.isStarred is bool
+      && data.isTrashed is bool
+      && data.deviceOrigin is string
+      && data.deviceOrigin.size() >= 1
+      && data.deviceOrigin.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFileChunk(data, userId, fileId) {
+      return data.keys().hasAll([
+        'ownerId', 'fileId', 'index', 'data', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'fileId', 'index', 'data', 'createdAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.fileId is string
+      && data.fileId == fileId
+      && isValidId(data.fileId)
+      && data.index is int
+      && data.index >= 0
+      && data.index <= 40
+      && data.data is string
+      && data.data.size() >= 1
+      && data.data.size() <= 700000
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().quotaBytes == existing().quotaBytes
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: UpdateWorkspaceSettings
+          incoming().diff(existing()).affectedKeys().hasOnly(['workspaceName', 'defaultRetention', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/folders/{folderId} ---
+      match /folders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(folderId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(folderId)
+          && isValidCloudFolder(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            incoming().parentId == 'root'
+            || exists(/databases/$(database)/documents/users/$(userId)/folders/$(incoming().parentId))
+          );
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(folderId)
+          && isValidCloudFolder(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: RenameOrRecolorFolder
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']) ||
+            // Action: MoveFolder
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['parentId', 'updatedAt'])
+              && incoming().parentId != folderId
+              && (
+                incoming().parentId == 'root'
+                || exists(/databases/$(database)/documents/users/$(userId)/folders/$(incoming().parentId))
+              )
+            ) ||
+            // Action: TrashOrRestoreFolder
+            incoming().diff(existing()).affectedKeys().hasOnly(['isTrashed', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(folderId);
+      }
+
+      // --- Subcollection: /users/{userId}/files/{fileId} ---
+      match /files/{fileId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && isValidCloudFile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            incoming().folderId == 'root'
+            || exists(/databases/$(database)/documents/users/$(userId)/folders/$(incoming().folderId))
+          );
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && isValidCloudFile(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: RenameOrMoveFile
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'folderId', 'updatedAt'])
+              && (
+                incoming().folderId == 'root'
+                || exists(/databases/$(database)/documents/users/$(userId)/folders/$(incoming().folderId))
+              )
+            ) ||
+            // Action: ToggleStar
+            incoming().diff(existing()).affectedKeys().hasOnly(['isStarred', 'updatedAt']) ||
+            // Action: UpdateRetentionPolicy
+            incoming().diff(existing()).affectedKeys().hasOnly(['retentionPolicy', 'updatedAt']) ||
+            // Action: TrashOrRestoreFile (blocked from trashing if under Legal Hold)
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['isTrashed', 'updatedAt'])
+              && !(existing().retentionPolicy == 'hold' && incoming().isTrashed == true)
+            ) ||
+            // Action: ReplaceContent (blocked if under Legal Hold)
+            (
+              existing().retentionPolicy != 'hold'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'sizeBytes', 'compressedBytes', 'sha256', 'chunkCount', 'storageTier', 'compression', 'updatedAt'
+              ])
+            )
+          );
+
+        // Permanent deletion is strictly blocked if file is protected by Legal Hold
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && existing().retentionPolicy != 'hold';
+
+        // --- Subcollection: /users/{userId}/files/{fileId}/chunks/{chunkId} ---
+        match /chunks/{chunkId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileId) && isValidId(chunkId);
+          allow list: if isOwner(userId) && isValidId(userId) && isValidId(fileId) && resource.data.ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(fileId)
+            && isValidId(chunkId)
+            && isValidFileChunk(incoming(), userId, fileId)
+            && incoming().createdAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/files/$(fileId)).data.ownerId == request.auth.uid;
+
+          // Chunks are immutable once written
+          allow update: if false;
+
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(fileId)
+            && isValidId(chunkId)
+            && get(/databases/$(database)/documents/users/$(userId)/files/$(fileId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(userId)/files/$(fileId)).data.retentionPolicy != 'hold';
+        }
+      }
+    }
+  }
+}

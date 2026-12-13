@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Logical 1,000,000 GB software-defined cloud workspace configuration for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this workspace."
+        },
+        "workspaceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User-facing label for the software-defined cloud vault."
+        },
+        "quotaBytes": {
+          "type": "number",
+          "description": "Logical provisioned capacity in bytes (1,000,000 GB = 1000000000000000 bytes)."
+        },
+        "defaultRetention": {
+          "type": "string",
+          "enum": ["indefinite", "30d", "1y", "hold"],
+          "description": "Default retention policy applied to newly stored files."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was provisioned."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest workspace update."
+        }
+      },
+      "required": ["ownerId", "workspaceName", "quotaBytes", "defaultRetention", "createdAt", "updatedAt"]
+    },
+    "CloudFolder": {
+      "title": "CloudFolder",
+      "description": "Hierarchical directory inside a user's 1 PB software-defined cloud vault.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this folder."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Folder display name."
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent folder ID or 'root' for top-level directories."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["slate", "blue", "emerald", "amber", "rose"],
+          "description": "Visual accent tint for folder organization."
+        },
+        "isTrashed": {
+          "type": "boolean",
+          "description": "Soft-deletion flag for folder recovery."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when folder was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest folder update."
+        }
+      },
+      "required": ["ownerId", "name", "parentId", "color", "isTrashed", "createdAt", "updatedAt"]
+    },
+    "CloudFile": {
+      "title": "CloudFile",
+      "description": "Retained file record with SHA-256 deduplication fingerprint, compression stats, and retention lock policy.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this file."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Original filename including extension."
+        },
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Containing folder ID or 'root'."
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "MIME type of the retained file."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["document", "image", "video", "audio", "archive", "code", "other"],
+          "description": "Derived file category for filtering."
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Original uncompressed file size in bytes."
+        },
+        "compressedBytes": {
+          "type": "number",
+          "description": "Stored compressed payload size in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Lowercase hex SHA-256 content hash for deduplication and integrity verification."
+        },
+        "chunkCount": {
+          "type": "number",
+          "description": "Number of persisted cloud chunks in the chunks subcollection."
+        },
+        "storageTier": {
+          "type": "string",
+          "enum": ["cloud", "device"],
+          "description": "Whether binary payload is synced to Firestore cloud chunks ('cloud') or retained in local device IndexedDB block vault ('device')."
+        },
+        "compression": {
+          "type": "string",
+          "enum": ["gzip", "none"],
+          "description": "Compression codec applied to stored blocks."
+        },
+        "retentionPolicy": {
+          "type": "string",
+          "enum": ["indefinite", "30d", "1y", "hold"],
+          "description": "Retention policy controlling deletion protection and lifecycle."
+        },
+        "isStarred": {
+          "type": "boolean",
+          "description": "Pinned/starred quick-access flag."
+        },
+        "isTrashed": {
+          "type": "boolean",
+          "description": "Soft-deletion flag for Trash recovery."
+        },
+        "deviceOrigin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Device label from which the file was uploaded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when file was initially stored."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "folderId",
+        "mimeType",
+        "category",
+        "sizeBytes",
+        "compressedBytes",
+        "sha256",
+        "chunkCount",
+        "storageTier",
+        "compression",
+        "retentionPolicy",
+        "isStarred",
+        "isTrashed",
+        "deviceOrigin",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FileChunk": {
+      "title": "FileChunk",
+      "description": "Immutable base64-encoded compressed binary block belonging to a cloud-synced file.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this chunk."
+        },
+        "fileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent CloudFile document ID."
+        },
+        "index": {
+          "type": "number",
+          "description": "Zero-based sequence index of this chunk."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700000,
+          "description": "Base64-encoded payload slice of the compressed file."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when chunk was persisted."
+        }
+      },
+      "required": ["ownerId", "fileId", "index", "data", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspace"
+      },
+      "description": "Per-user 1,000,000 GB software-defined cloud workspace configuration."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": {
+        "$ref": "#/entities/CloudFolder"
+      },
+      "description": "Folders inside a user's cloud vault."
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": {
+        "$ref": "#/entities/CloudFile"
+      },
+      "description": "Retained file metadata, deduplication checksums, and retention policies."
+    },
+    "/users/{userId}/files/{fileId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/FileChunk"
+      },
+      "description": "Immutable compressed binary payload chunks for cross-device file retrieval."
+    }
+  }
+}
